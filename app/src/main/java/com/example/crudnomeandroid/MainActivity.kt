@@ -10,8 +10,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -32,74 +34,85 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 
-// --- VIEWMODEL: Gerencia as regras de negócio e estado ---
-class NomesViewModel : ViewModel() {
-    var textoDigitado by mutableStateOf("")
+class ListaNomesViewModel : ViewModel() {
+
+    var nomeAtual by mutableStateOf("")
         private set
 
-    val listaDeNomes = mutableStateListOf<String>()
+    private val _nomes = mutableStateListOf<String>()
+    val nomes: List<String>
+        get() = _nomes
 
-    var indiceSelecionado by mutableIntStateOf(-1)
+    var selecionado by mutableIntStateOf(-1)
         private set
 
-    fun atualizarTexto(novoTexto: String) {
-        textoDigitado = novoTexto
+    fun mudarNome(valor: String) {
+        nomeAtual = valor
     }
 
-    fun selecionarNome(index: Int) {
-        indiceSelecionado = index
-        textoDigitado = listaDeNomes[index]
-    }
-
-    fun limparSelecao() {
-        indiceSelecionado = -1
-        textoDigitado = ""
-    }
-
-    fun adicionarNome(): Boolean {
-        val nome = textoDigitado.trim()
-        if (nome.isNotEmpty() && indiceSelecionado == -1) {
-            listaDeNomes.add(nome)
-            limparSelecao()
-            return true
+    fun escolherNome(posicao: Int) {
+        if (posicao in _nomes.indices) {
+            selecionado = posicao
+            nomeAtual = _nomes[posicao]
         }
-        return false
     }
 
-    fun editarNome(): Boolean {
-        val nome = textoDigitado.trim()
-        if (indiceSelecionado != -1 && nome.isNotEmpty()) {
-            listaDeNomes[indiceSelecionado] = nome
-            limparSelecao()
-            return true
-        }
-        return false
+    fun cancelar() {
+        nomeAtual = ""
+        selecionado = -1
     }
 
-    fun excluirNome(): Boolean {
-        if (indiceSelecionado != -1) {
-            listaDeNomes.removeAt(indiceSelecionado)
-            limparSelecao()
-            return true
+    fun adicionar(): Boolean {
+        val nome = nomeAtual.trim()
+
+        if (nome.isEmpty() || selecionado >= 0) {
+            return false
         }
-        return false
+
+        _nomes.add(nome)
+        cancelar()
+        return true
+    }
+
+    fun editar(): Boolean {
+        val nome = nomeAtual.trim()
+
+        if (selecionado !in _nomes.indices || nome.isEmpty()) {
+            return false
+        }
+
+        _nomes[selecionado] = nome
+        cancelar()
+        return true
+    }
+
+    fun remover(): Boolean {
+        if (selecionado !in _nomes.indices) {
+            return false
+        }
+
+        _nomes.removeAt(selecionado)
+        cancelar()
+        return true
     }
 }
 
-// --- ACTIVITY PRINCIPAL ---
 class MainActivity : ComponentActivity() {
-    private val viewModel: NomesViewModel by viewModels()
+
+    private val modelo: ListaNomesViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = Color(0xFFBB86FC),
                     background = Color(0xFF121212),
-                    surface = Color(0xFF121212),
+                    surface = Color(0xFF1E1E1E),
                     onPrimary = Color.Black,
                     onBackground = Color.White,
                     onSurface = Color.White
@@ -109,75 +122,138 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    TelaDeGerenciamentoDeNomes(viewModel)
+                    GerenciadorDeNomes(modelo)
                 }
             }
         }
     }
 }
 
-// --- INTERFACE DE USUÁRIO (COMPOSE) ---
 @Composable
-fun TelaDeGerenciamentoDeNomes(viewModel: NomesViewModel) {
+fun GerenciadorDeNomes(modelo: ListaNomesViewModel) {
+
     val contexto = LocalContext.current
-    val gerenciadorDeFoco = LocalFocusManager.current
+    val foco = LocalFocusManager.current
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(20.dp)
     ) {
-        OutlinedTextField(
-            value = viewModel.textoDigitado,
-            onValueChange = { viewModel.atualizarTexto(it) },
-            label = { Text("Digite um nome...") },
-            modifier = Modifier.fillMaxWidth()
+
+        Text(
+            text = "Lista de Nomes",
+            fontSize = 28.sp,
+            color = Color.White
         )
 
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = modelo.nomeAtual,
+            onValueChange = modelo::mudarNome,
+            modifier = Modifier.fillMaxWidth(),
+            label = {
+                Text("Nome")
+            },
+            placeholder = {
+                Text("Digite um nome")
+            },
+            singleLine = true
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+
             Button(
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    if (viewModel.textoDigitado.trim().isEmpty()) {
-                        Toast.makeText(contexto, "Digite um nome válido.", Toast.LENGTH_SHORT).show()
-                    } else if (viewModel.indiceSelecionado != -1) {
-                        Toast.makeText(contexto, "Cancele a seleção para adicionar.", Toast.LENGTH_SHORT).show()
-                    } else {
-                        viewModel.adicionarNome()
-                        gerenciadorDeFoco.clearFocus()
+
+                    when {
+                        modelo.nomeAtual.trim().isEmpty() -> {
+                            Toast.makeText(
+                                contexto,
+                                "Digite um nome válido.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+
+                        modelo.selecionado >= 0 -> {
+                            Toast.makeText(
+                                contexto,
+                                "Cancele a seleção para adicionar.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+
+                        modelo.adicionar() -> {
+                            foco.clearFocus()
+                            Toast.makeText(
+                                contexto,
+                                "Nome adicionado!",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 }
             ) {
-                Text("Add")
+                Text("Adicionar")
             }
 
             Button(
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    if (viewModel.editarNome()) {
-                        gerenciadorDeFoco.clearFocus()
-                        Toast.makeText(contexto, "Nome atualizado!", Toast.LENGTH_SHORT).show()
+
+                    if (modelo.editar()) {
+                        foco.clearFocus()
+
+                        Toast.makeText(
+                            contexto,
+                            "Nome atualizado!",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     } else {
-                        Toast.makeText(contexto, "Selecione um nome na lista.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            contexto,
+                            "Selecione um nome para editar.",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             ) {
                 Text("Editar")
             }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
 
             Button(
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    if (viewModel.excluirNome()) {
-                        gerenciadorDeFoco.clearFocus()
-                        Toast.makeText(contexto, "Nome excluído!", Toast.LENGTH_SHORT).show()
+
+                    if (modelo.remover()) {
+                        foco.clearFocus()
+
+                        Toast.makeText(
+                            contexto,
+                            "Nome excluído!",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     } else {
-                        Toast.makeText(contexto, "Selecione um nome na lista.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            contexto,
+                            "Selecione um nome para excluir.",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             ) {
@@ -187,30 +263,50 @@ fun TelaDeGerenciamentoDeNomes(viewModel: NomesViewModel) {
             Button(
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    viewModel.limparSelecao()
-                    gerenciadorDeFoco.clearFocus()
+                    modelo.cancelar()
+                    foco.clearFocus()
                 }
             ) {
                 Text("Cancelar")
             }
         }
 
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = "Nomes cadastrados",
+            fontSize = 20.sp,
+            color = Color.White
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 16.dp)
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            itemsIndexed(viewModel.listaDeNomes) { indice, nomeCadastrado ->
-                val corDeFundo = if (indice == viewModel.indiceSelecionado) Color.DarkGray else Color.Transparent
+
+            itemsIndexed(modelo.nomes) { posicao, nome ->
+
+                val selecionado = posicao == modelo.selecionado
 
                 Text(
-                    text = nomeCadastrado,
+                    text = nome,
+                    fontSize = 18.sp,
+                    color = Color.White,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(corDeFundo)
-                        .clickable { viewModel.selecionarNome(indice) }
-                        .padding(16.dp),
-                    color = Color.White
+                        .background(
+                            if (selecionado) {
+                                Color(0xFF444444)
+                            } else {
+                                Color(0xFF242424)
+                            }
+                        )
+                        .clickable {
+                            modelo.escolherNome(posicao)
+                        }
+                        .padding(18.dp)
                 )
             }
         }
